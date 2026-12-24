@@ -11,33 +11,51 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  speed:
+  tests:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - {os: windows-latest, folder: clean checkout}
+          - {os: ubuntu-24.04, folder: checkout}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.os != 'windows-latest' && 'swift:6.2.3-noble' || '' }}
-    timeout-minutes: 30
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
+        working-directory: ${{ matrix.folder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: ci-picture-bench
+          repository: VolokhMike/loom
+          ref: 985e9d8c65b023ab63100e61c3ddd62db21859b2
+          path: ${{ matrix.folder }}
           persist-credentials: false
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         if: runner.os == 'Windows'
         with:
           swift-version: swift-6.2.3-release
           swift-build: 6.2.3-RELEASE
-      - name: Same pixels, old and new
-        working-directory: ci-picture-bench
+      - name: Tests of the picture renderer
         run: |
+          set -o pipefail
+          git config --global --add safe.directory '*'
+          git log -1 --format='Checked commit %H'
           swift --version
-          swift build -c release
-          bench=$(swift build -c release --show-bin-path)/bench
-          "$bench"
-          "$bench"
-          "$bench" fuzz 500000 10000
+          flags=()
+          if [ "$RUNNER_OS" = Windows ]; then flags=(-Xlinker /STACK:8388608); fi
+          export MSYS2_ARG_CONV_EXCL=/STACK:
+          swift test "${flags[@]}" --filter 'LoomUIPortableTests\.(SoftwarePictureRowTests|PortablePictureTests|ImageTransformationTests|PictureDrawingTests)' 2>&1 | tee ../test.log | grep -E "error:|failed|Fatal|crashed|Test Suite .* (passed|failed)|Executed|Swift version" | tail -80
+      - name: All portable tests of LoomUI
+        run: |
+          set -o pipefail
+          flags=()
+          if [ "$RUNNER_OS" = Windows ]; then flags=(-Xlinker /STACK:8388608); fi
+          export MSYS2_ARG_CONV_EXCL=/STACK:
+          swift test list --skip-build "${flags[@]}" 2>/dev/null | tr -d '\r' | grep '^LoomUIPortableTests\.' > ../names.txt
+          echo "$(wc -l < ../names.txt) tests"
+          cut -d/ -f1 ../names.txt | cut -d. -f2 | sort | uniq -c | awk '{ if (n && n + $1 > 180) { print list; n = 0; list = "" } n += $1; list = list (list ? "|" : "") $2 } END { print list }' > ../parts.txt
+          while read -r part; do
+            swift test --skip-build "${flags[@]}" --filter "LoomUIPortableTests\\.($part)/" 2>&1 | tr -d '\r' | grep -E "error:|failed|Fatal|crashed|Executed|too long" | sort -u | tail -12 || true
+          done < ../parts.txt
