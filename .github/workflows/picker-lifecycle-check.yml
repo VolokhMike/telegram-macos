@@ -1,4 +1,4 @@
-name: Portable packages check
+name: Plugin packages check
 
 on:
   push:
@@ -12,22 +12,25 @@ env:
 
 jobs:
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [LoomPluginsTests, LoomPluginsCoreTests]
     runs-on: windows-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: app-analytics-portable
+          ref: plugins-portable
           persist-credentials: false
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
           swift-version: swift-6.4.4-release
           swift-build: 6.4.4-RELEASE
-      - &sources
-        name: Loom and engine sources
+      - name: Loom sources
         run: |
           git config --global core.longpaths true
           git config --global url."https://github.com/".insteadOf "git@github.com:"
@@ -36,19 +39,7 @@ jobs:
             [ $try = 4 ] && exit 1
             sleep $((try * 10))
           done
-          rm -rf submodules/telegram-ios
-          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
-          git -C submodules/telegram-ios submodule update --init -- third-party/mtproto-engine
-      - name: Engine
-        run: |
-          python -B tools/portable-client/stage.py --engine C:/e
-          rm -rf C:/e/cache/lean-*
-          cd C:/e && cargo build --release --manifest-path native/Cargo.toml
       - name: Tests
-        env:
-          TELEGRAM_ENGINE: C:/e
         run: |
           set -o pipefail
-          swift test --package-path packages/AppAnalytics --scratch-path C:/b -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH 2>&1 | tee C:/test.log | grep -vE "warning:|note:|^ *[0-9]* *[|]|^\\[[0-9]+" | tail -300
-          echo "::notice title=AppAnalytics on Windows::$(grep -E 'Executed [0-9]+ tests' C:/test.log | tail -1 | tr -d '\r')"
-          grep -q "Executed 107 tests, with 0 failures" C:/test.log
+          python tools/test-linux-parsers ${{ matrix.suite }} 2>&1 | tee C:/test.log | grep -E "error:|failed|Fatal|crashed| in .* at |^\| Loom" | tail -300
