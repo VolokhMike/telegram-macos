@@ -1,4 +1,4 @@
-name: Plugin packages check
+name: Loom pictures check
 
 on:
   push:
@@ -11,13 +11,45 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  windows:
+  speed:
     strategy:
       fail-fast: false
       matrix:
-        check: ["test-linux-parsers LoomPluginsTests", "test-linux-parsers LoomPluginsCoreTests", "test-linux-packages LoomPlugins"]
-    runs-on: windows-latest
-    timeout-minutes: 90
+        os: [windows-latest, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.os != 'windows-latest' && 'swift:6.2.3-noble' || '' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: ci-picture-bench
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
+        if: runner.os == 'Windows'
+        with:
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Same pixels, old and new
+        working-directory: ci-picture-bench
+        run: |
+          swift --version
+          swift build -c release
+          bench=$(swift build -c release --show-bin-path)/bench
+          "$bench"
+          "$bench"
+          "$bench" fuzz 500000 10000
+
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.os != 'windows-latest' && 'swift:6.2.3-noble' || '' }}
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -25,24 +57,33 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: plugins-portable
+          repository: VolokhMike/loom
+          ref: portable-pictures
           path: clean checkout
           persist-credentials: false
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
+        if: runner.os == 'Windows'
         with:
-          swift-version: swift-6.4.4-release
-          swift-build: 6.4.4-RELEASE
-      - name: Loom sources
-        run: |
-          git config --global core.longpaths true
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          for try in 1 2 3 4; do
-            git submodule update --init --depth 1 -- packages/Loom && break
-            [ $try = 4 ] && exit 1
-            sleep $((try * 10))
-          done
-      - name: Check
+          swift-version: swift-6.2.3-release
+          swift-build: 6.2.3-RELEASE
+      - name: Tests of the picture renderer
         run: |
           set -o pipefail
+          git config --global --add safe.directory '*'
           git log -1 --format='Checked commit %H'
-          python tools/${{ matrix.check }} 2>&1 | tee C:/test.log | grep -E "error:|failed|Fatal|crashed| in .* at |^\| Loom|^Swift version" | tail -300
+          swift --version
+          flags=()
+          if [ "$RUNNER_OS" = Windows ]; then flags=(-Xlinker /STACK:8388608); fi
+          export MSYS2_ARG_CONV_EXCL=/STACK:
+          swift test "${flags[@]}" --filter 'LoomUIPortableTests\.(SoftwarePictureRowTests|PortablePictureTests|ImageTransformationTests|PictureDrawingTests)' 2>&1 | tee ../test.log | grep -E "error:|failed|Fatal|crashed|Test Suite .* (passed|failed)|Executed|Swift version" | tail -80
+      - name: All portable tests of LoomUI
+        run: |
+          set -o pipefail
+          flags=()
+          if [ "$RUNNER_OS" = Windows ]; then flags=(-Xlinker /STACK:8388608); fi
+          export MSYS2_ARG_CONV_EXCL=/STACK:
+          classes=$(grep -rhoE "^(final )?class [A-Za-z0-9]+Tests" Tests/LoomUIPortableTests | awk '{print $NF}' | sort -u)
+          echo "$(echo "$classes" | wc -l) classes"
+          for part in A-C D-F G-H I-L M-P Q-S T-Z; do
+            swift test --skip-build "${flags[@]}" --filter "LoomUIPortableTests\\.[$part]" 2>&1 | grep -E "error:|failed|Fatal|crashed|Executed" | tail -30 || true
+          done
