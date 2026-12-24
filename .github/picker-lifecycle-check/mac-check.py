@@ -12,7 +12,7 @@ import time
 ROOT, ENGINE, BASE = (os.path.realpath(path) for path in sys.argv[1:4])
 WORK = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "mac-check")
 MAC = sys.platform == "darwin"
-FEATURE = "EntertainmentUI"
+FEATURE = os.environ.get("FEATURE", "EntertainmentUI")
 loader = importlib.machinery.SourceFileLoader("lint_linux", os.path.join(ROOT, "tools/lint-linux"))
 lint = importlib.util.module_from_spec(importlib.util.spec_from_loader("lint_linux", loader))
 loader.exec_module(lint)
@@ -175,7 +175,7 @@ def main():
             f"{FEATURE} with the change: {sum(map(len, after[1].values()))} errors, module {after[0]}", f"{FEATURE} on loom: {sum(map(len, before[1].values()))} errors, module {before[0]}",
             f"new errors: {fresh or 'none'}", f"packages this Xcode cannot read: {skipped or 'none'}", *[f"  {name}: {line[:200]}" for name, lines in after[1].items() for line in lines[:4]], f"{time.time() - started:.0f} s"]
     bad = bool(fresh) or not after[0]
-    annotate("error" if bad else "notice", "Mac module", "\n".join(text))
+    annotate("error" if bad else "notice", "Mac module " + FEATURE, "\n".join(text))
     print("\n".join(text))
     return int(bad)
 
