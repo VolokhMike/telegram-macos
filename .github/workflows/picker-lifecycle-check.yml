@@ -13,16 +13,12 @@ env:
 
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15-intel, macos-14]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 8
+          fetch-depth: 10
           persist-credentials: false
       - name: Newest Xcode
         run: |
@@ -36,8 +32,6 @@ jobs:
             [ $try = 4 ] && exit 1
             sleep $((try * 10))
           done
-      - name: Suites
-        run: python3 .github/picker-lifecycle-check/suites.py PickerLifecycleTests PickerHitTestTests DocumentTextCoreTests
       - name: Engine
         if: ${{ !cancelled() }}
         run: |

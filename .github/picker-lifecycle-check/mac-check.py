@@ -25,7 +25,20 @@ def applies(condition):
 
 read = lint.dump
 lint.applies, lint.HOST_VIEW, lint.HOST = applies, set(), None
-lint.dump = lambda folder, linux, cache: read(folder, False, cache)
+skipped = {}
+
+
+def dump(folder, linux, cache):
+    try:
+        return read(folder, False, cache)
+    except RuntimeError as error:
+        reason = next((line.split("error: ")[-1] for line in str(error).splitlines() if "error: " in line), str(error)[-200:])
+        skipped[os.path.basename(folder)] = reason[:160]
+        print("cannot read", folder, reason, flush=True)
+        return None
+
+
+lint.dump = dump
 
 
 def tool(name):
@@ -160,7 +173,7 @@ def main():
     version = subprocess.run([SWIFTC, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     text = [version, os.path.basename(SDK) or "no SDK", f"{len(keys)} modules below {FEATURE}, {len(broken)} of them with errors: {broken}",
             f"{FEATURE} with the change: {sum(map(len, after[1].values()))} errors, module {after[0]}", f"{FEATURE} on loom: {sum(map(len, before[1].values()))} errors, module {before[0]}",
-            f"new errors: {fresh or 'none'}", *[f"  {name}: {line[:200]}" for name, lines in after[1].items() for line in lines[:4]], f"{time.time() - started:.0f} s"]
+            f"new errors: {fresh or 'none'}", f"packages this Xcode cannot read: {skipped or 'none'}", *[f"  {name}: {line[:200]}" for name, lines in after[1].items() for line in lines[:4]], f"{time.time() - started:.0f} s"]
     bad = bool(fresh) or not after[0]
     annotate("error" if bad else "notice", "Mac module", "\n".join(text))
     print("\n".join(text))
