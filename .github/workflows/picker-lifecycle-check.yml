@@ -12,38 +12,12 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  windows:
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        suites: ["PickerLifecycleTests PickerHitTestTests", "DocumentTextCoreTests"]
-    runs-on: windows-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
-        with:
-          swift-version: swift-6.4.4-release
-          swift-build: 6.4.4-RELEASE
-      - &loom
-        name: Loom sources
-        run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          for try in 1 2 3 4; do
-            git submodule update --init --depth 1 -- packages/Loom && break
-            [ $try = 4 ] && exit 1
-            sleep $((try * 10))
-          done
-      - name: Suites
-        run: python .github/picker-lifecycle-check/suites.py ${{ matrix.suites }}
-
-  mac:
-    runs-on: macos-26
+        os: [macos-15, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,7 +28,14 @@ jobs:
         run: |
           ls -d /Applications/Xcode*.app
           echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - *loom
+      - name: Loom sources
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          for try in 1 2 3 4; do
+            git submodule update --init --depth 1 -- packages/Loom && break
+            [ $try = 4 ] && exit 1
+            sleep $((try * 10))
+          done
       - name: Suites
         run: python3 .github/picker-lifecycle-check/suites.py PickerLifecycleTests PickerHitTestTests DocumentTextCoreTests
       - name: Engine
