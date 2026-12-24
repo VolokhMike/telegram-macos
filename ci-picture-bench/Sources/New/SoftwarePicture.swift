@@ -317,7 +317,7 @@ struct LoomShapeCoverage {
         frame = bounds.applying(transform)
         guard LoomRuntimeLimits.isSane(frame) else { return nil }
         if case .ellipse = shape { isEllipse = true } else { isEllipse = false }
-        isUpright = !isEllipse && ((transform.b == 0 && transform.c == 0) || (transform.a == 0 && transform.d == 0))
+        isUpright = (transform.b == 0 && transform.c == 0) || (!isEllipse && transform.a == 0 && transform.d == 0)
         (low, high) = (SIMD2(Double(bounds.minX), Double(bounds.minY)), SIMD2(Double(bounds.maxX), Double(bounds.maxY)))
         (center, radius) = (SIMD2(Double(bounds.midX), Double(bounds.midY)), SIMD2(Double(bounds.width / 2), Double(bounds.height / 2)))
     }
@@ -341,21 +341,39 @@ struct LoomShapeCoverage {
         let isInside: Bool
     }
 
+    fileprivate struct Reach {
+        let near: Double
+        let far: Double
+        let samples: SIMD8<Double>
+    }
+
     struct Row {
         fileprivate(set) var values: [Float]
         fileprivate var widths: [CGFloat] = []
         fileprivate var height: CGFloat = -1
+        fileprivate var reaches: [Reach] = []
         fileprivate var corners: [Corner] = []
         fileprivate var line = Int.min
     }
 
     func row(over columns: Range<Int>) -> Row {
         var row = Row(values: [Float](repeating: 0, count: columns.count))
-        if isUpright { row.widths = columns.map { max(0, min(CGFloat($0) + 1, frame.maxX) - max(CGFloat($0), frame.minX)) } }
+        if isUpright, isEllipse {
+            row.reaches = columns.map { reach(Double($0), scale: place.across.x, origin: place.origin.x, center: center.x, radius: radius.x) }
+        } else if isUpright {
+            row.widths = columns.map { max(0, min(CGFloat($0) + 1, frame.maxX) - max(CGFloat($0), frame.minX)) }
+        }
         return row
     }
 
     func fill(_ row: inout Row, columns: Range<Int>, y: Int) {
+        if isUpright, isEllipse {
+            let down = reach(Double(y), scale: place.down.y, origin: place.origin.y, center: center.y, radius: radius.y)
+            for (index, across) in row.reaches.enumerated() {
+                row.values[index] = across.far + down.far <= 1 ? 1 : across.near + down.near > 1 ? 0 : Self.part(across, down)
+            }
+            return
+        }
         if isUpright {
             let height = max(0, min(CGFloat(y) + 1, frame.maxY) - max(CGFloat(y), frame.minY))
             guard height != row.height else { return }
@@ -373,6 +391,20 @@ struct LoomShapeCoverage {
             }
         }
         (row.corners, row.line) = (below, y + 1)
+    }
+
+    private func reach(_ start: Double, scale: Double, origin: Double, center: Double, radius: Double) -> Reach {
+        let from = (scale * start + origin - center) / radius, to = (scale * (start + 1) + origin - center) / radius
+        let samples = (scale * (start + Self.samples) + origin - center) / radius
+        return Reach(near: min(from, to) <= 0 && max(from, to) >= 0 ? 0 : min(from * from, to * to), far: max(from * from, to * to), samples: samples * samples)
+    }
+
+    private static func part(_ across: Reach, _ down: Reach) -> Float {
+        var hits = 0
+        for row in 0 ..< 8 {
+            for column in 0 ..< 8 where across.samples[column] + down.samples[row] <= 1 { hits += 1 }
+        }
+        return Float(hits) / 64
     }
 
     private func corners(_ columns: Range<Int>, _ y: Int) -> [Corner] {
@@ -399,21 +431,12 @@ struct LoomShapeCoverage {
     }
 
     private func part(x: Int, y: Int) -> Float {
-        let columns = Self.samples + Double(x), across = columns * place.across.x, down = columns * place.across.y
-        var hits = SIMD8<Int64>.zero
+        var hits = 0
         for row in 0 ..< 8 {
-            let shift = place.down * (Double(y) + Self.samples[row])
-            let xs = across + shift.x + place.origin.x, ys = down + shift.y + place.origin.y
-            let inside: SIMDMask<SIMD8<Int64>>
-            if isEllipse {
-                let u = (xs - center.x) / radius.x, v = (ys - center.y) / radius.y
-                inside = u * u + v * v .<= 1
-            } else {
-                inside = xs .>= low.x .& xs .< high.x .& ys .>= low.y .& ys .< high.y
-            }
-            hits = hits.replacing(with: hits &+ 1, where: inside)
+            let down = place.down * (Double(y) + Self.samples[row])
+            for column in 0 ..< 8 where contains(place.across * (Double(x) + Self.samples[column]) + down + place.origin) { hits += 1 }
         }
-        return Float(hits.wrappedSum()) / 64
+        return Float(hits) / 64
     }
 }
 
