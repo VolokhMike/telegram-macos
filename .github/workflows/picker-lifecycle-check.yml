@@ -57,5 +57,8 @@ jobs:
           echo "$(wc -l < ../names.txt) tests"
           cut -d/ -f1 ../names.txt | cut -d. -f2 | sort | uniq -c | awk '{ if (n && n + $1 > 180) { print list; n = 0; list = "" } n += $1; list = list (list ? "|" : "") $2 } END { print list }' > ../parts.txt
           while read -r part; do
-            swift test --skip-build "${flags[@]}" --filter "LoomUIPortableTests\\.($part)/" 2>&1 | tr -d '\r' | grep -E "error:|failed|Fatal|crashed|Executed|too long" | sort -u | tail -12 || true
+            swift test --skip-build "${flags[@]}" --filter "LoomUIPortableTests\\.($part)/" 2>&1 | tr -d '\r' >> ../all.log || true
           done < ../parts.txt
+          echo "passed $(grep -cE "^Test Case .* passed" ../all.log), skipped $(grep -cE "^Test Case .* skipped" ../all.log), failed $(grep -cE "^Test Case .* failed" ../all.log)"
+          grep -E "error:|^Test Case .* failed|Fatal|crashed|too long" ../all.log | sort -u | head -40 || true
+          [ "$(grep -cE "^Test Case .* (passed|skipped)" ../all.log)" = "$(wc -l < ../names.txt | tr -d ' ')" ]
