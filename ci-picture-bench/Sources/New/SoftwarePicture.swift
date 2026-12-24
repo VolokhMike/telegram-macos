@@ -53,9 +53,9 @@ struct LoomPixelGrid {
     @inline(__always)
     static func color(_ bytes: SIMD4<UInt8>) -> SIMD4<Float> { SIMD4<Float>(SIMD4<Int32>(truncatingIfNeeded: bytes)) / 255 }
 
-    func smooth(_ x: CGFloat, _ y: CGFloat) -> SIMD4<Float> {
-        let left = (x - 0.5).rounded(.down), top = (y - 0.5).rounded(.down)
-        let fx = Float(LoomPixelTaps.blend(Double(x - 0.5 - left))), fy = Float(LoomPixelTaps.blend(Double(y - 0.5 - top))), column = Int(left), row = Int(top)
+    func smooth(_ x: Double, _ y: Double) -> SIMD4<Float> {
+        let column = LoomPixelTaps.floor(x - 0.5), row = LoomPixelTaps.floor(y - 0.5)
+        let fx = Float(LoomPixelTaps.blend(x - 0.5 - Double(column))), fy = Float(LoomPixelTaps.blend(y - 0.5 - Double(row)))
         if fx == 0, fy == 0 { return pixel(column, row) }
         let upper = pixel(column, row) * (1 - fx) + pixel(column + 1, row) * fx
         let lower = pixel(column, row + 1) * (1 - fx) + pixel(column + 1, row + 1) * fx
@@ -172,11 +172,19 @@ struct LoomPixelTaps {
 
     static func pixel(at position: Double) -> Int? {
         guard abs(position) < 1e9 else { return nil }
-        let left = (position - 0.5).rounded(.down), blend = blend(position - 0.5 - left)
-        return blend == 0 ? Int(left) : blend == 1 ? Int(left) + 1 : nil
+        let left = floor(position - 0.5), blend = blend(position - 0.5 - Double(left))
+        return blend == 0 ? left : blend == 1 ? left + 1 : nil
     }
 
-    static func blend(_ part: Double) -> Double { blends[Int((max(0, min(1, part)) * 8).rounded())] }
+    static func floor(_ value: Double) -> Int {
+        let whole = Int(value)
+        return Double(whole) > value ? whole - 1 : whole
+    }
+
+    static func blend(_ part: Double) -> Double {
+        let place = max(0, min(1, part)) * 8, whole = Int(place)
+        return blends[place - Double(whole) < 0.5 ? whole : whole + 1]
+    }
 
     private static func lanczos(_ distance: Double) -> Double {
         let angle = abs(distance) * .pi
@@ -187,16 +195,18 @@ struct LoomPixelTaps {
 
 struct LoomPixelSampler {
     private let grid: LoomPixelGrid
-    private let rect: CGRect
     private let nearest: Bool
-    private let place: CGAffineTransform
-    private let size: CGSize
-    private let origin: CGPoint
+    private let place: LoomPixelPlace
+    private let base: SIMD2<Double>
+    private let extent: SIMD2<Double>
+    private let size: SIMD2<Double>
+    private let origin: SIMD2<Double>
     private var corner: (x: Int, y: Int)?
 
     init?(_ grid: LoomPixelGrid, in rect: CGRect, quality: LoomPictureDrawing.Quality, place: CGAffineTransform, visible: CGRect) {
         guard rect.width > 0, rect.height > 0, grid.width > 0, grid.height > 0 else { return nil }
-        (self.rect, self.place, nearest) = (rect, place, quality == .none)
+        (self.place, nearest) = (LoomPixelPlace(place), quality == .none)
+        (base, extent) = (SIMD2(Double(rect.minX), Double(rect.maxY)), SIMD2(Double(rect.width), -Double(rect.height)))
         let across = CGFloat(grid.width) / rect.width, down = CGFloat(grid.height) / rect.height
         let stepX = hypot(place.a, place.c) * across, stepY = hypot(place.b, place.d) * down
         guard stepX.isFinite, stepY.isFinite, across.isFinite, down.isFinite, place.tx.isFinite, place.ty.isFinite else { return nil }
@@ -216,7 +226,7 @@ struct LoomPixelSampler {
         corner = nil
         func side(_ count: Int, _ step: CGFloat) -> Int { reduces && step > 1.0001 ? max(1, Int((CGFloat(count) / step - 0.001).rounded(.up))) : count }
         let width = side(grid.width, stepX), height = side(grid.height, stepY)
-        size = CGSize(width: CGFloat(width), height: CGFloat(height))
+        size = SIMD2(Double(width), Double(height))
         guard width < grid.width || height < grid.height else {
             (self.grid, origin) = (grid, .zero)
             return
@@ -234,12 +244,12 @@ struct LoomPixelSampler {
         let columns = span((shown.minX - rect.minX) / rect.width, (shown.maxX - rect.minX) / rect.width, width)
         let rows = span((rect.maxY - shown.maxY) / rect.height, (rect.maxY - shown.minY) / rect.height, height)
         self.grid = grid.resampled(columns: taps(columns, width, from: grid.width), rows: taps(rows, height, from: grid.height))
-        origin = CGPoint(x: CGFloat(columns.lowerBound), y: CGFloat(rows.lowerBound))
+        origin = SIMD2(Double(columns.lowerBound), Double(rows.lowerBound))
         guard place.b == 0, place.c == 0 else { return }
-        func shift(_ range: Range<Int>, _ position: (Int) -> CGFloat) -> Int? {
-            guard let first = LoomPixelTaps.pixel(at: Double(position(range.lowerBound))) else { return nil }
+        func shift(_ range: Range<Int>, _ position: (Int) -> Double) -> Int? {
+            guard let first = LoomPixelTaps.pixel(at: position(range.lowerBound)) else { return nil }
             let shift = range.lowerBound - first
-            return range.allSatisfy { LoomPixelTaps.pixel(at: Double(position($0))) == $0 - shift } ? shift : nil
+            return range.allSatisfy { LoomPixelTaps.pixel(at: position($0)) == $0 - shift } ? shift : nil
         }
         let left = Int(visible.minX), top = Int(visible.minY)
         if let x = shift(left ..< Int(visible.maxX), { point(x: $0, y: top).x }), let y = shift(top ..< Int(visible.maxY), { point(x: left, y: $0).y }) { corner = (x, y) }
@@ -269,12 +279,11 @@ struct LoomPixelSampler {
         if let corner { return grid.pixel(x - corner.x, y - corner.y) }
         let place = point(x: x, y: y)
         guard abs(place.x) < 1e9, abs(place.y) < 1e9 else { return .zero }
-        return nearest ? grid.pixel(Int(place.x.rounded(.down)), Int(place.y.rounded(.down))) : grid.smooth(place.x, place.y)
+        return nearest ? grid.pixel(LoomPixelTaps.floor(place.x), LoomPixelTaps.floor(place.y)) : grid.smooth(place.x, place.y)
     }
 
-    private func point(x: Int, y: Int) -> CGPoint {
-        let point = CGPoint(x: CGFloat(x) + 0.5, y: CGFloat(y) + 0.5).applying(place)
-        return CGPoint(x: (point.x - rect.minX) / rect.width * size.width - origin.x, y: (rect.maxY - point.y) / rect.height * size.height - origin.y)
+    private func point(x: Int, y: Int) -> SIMD2<Double> {
+        (place.point(Double(x) + 0.5, Double(y) + 0.5) - base) / extent * size - origin
     }
 }
 
@@ -288,33 +297,29 @@ struct LoomShapeCoverage {
             case let .rect(rect), let .ellipse(rect): return rect
             }
         }
-
-        func contains(_ point: CGPoint) -> Bool {
-            switch self {
-            case let .rect(rect):
-                return point.x >= rect.minX && point.x < rect.maxX && point.y >= rect.minY && point.y < rect.maxY
-            case let .ellipse(rect):
-                let x = (point.x - rect.midX) / (rect.width / 2), y = (point.y - rect.midY) / (rect.height / 2)
-                return x * x + y * y <= 1
-            }
-        }
     }
 
-    private static let grid = 8
+    private static let samples = SIMD8<Double>(0.0625, 0.1875, 0.3125, 0.4375, 0.5625, 0.6875, 0.8125, 0.9375)
 
-    private let shape: Shape
-    private let place: CGAffineTransform
+    private let place: LoomPixelPlace
     private let frame: CGRect
     private let isUpright: Bool
+    private let isEllipse: Bool
+    private let low: SIMD2<Double>
+    private let high: SIMD2<Double>
+    private let center: SIMD2<Double>
+    private let radius: SIMD2<Double>
 
     init?(_ shape: Shape, transform: CGAffineTransform) {
         let bounds = shape.bounds, determinant = transform.a * transform.d - transform.b * transform.c
         guard bounds.width > 0, bounds.height > 0, determinant != 0, determinant.isFinite else { return nil }
-        self.shape = shape
-        place = transform.inverted()
+        place = LoomPixelPlace(transform.inverted())
         frame = bounds.applying(transform)
         guard LoomRuntimeLimits.isSane(frame) else { return nil }
-        if case .rect = shape { isUpright = (transform.b == 0 && transform.c == 0) || (transform.a == 0 && transform.d == 0) } else { isUpright = false }
+        if case .ellipse = shape { isEllipse = true } else { isEllipse = false }
+        isUpright = !isEllipse && ((transform.b == 0 && transform.c == 0) || (transform.a == 0 && transform.d == 0))
+        (low, high) = (SIMD2(Double(bounds.minX), Double(bounds.minY)), SIMD2(Double(bounds.maxX), Double(bounds.maxY)))
+        (center, radius) = (SIMD2(Double(bounds.midX), Double(bounds.midY)), SIMD2(Double(bounds.width / 2), Double(bounds.height / 2)))
     }
 
     func visible(in width: Int, _ height: Int) -> CGRect? {
@@ -331,11 +336,16 @@ struct LoomShapeCoverage {
         return Int(start) ..< Int(end)
     }
 
+    fileprivate struct Corner {
+        let point: SIMD2<Double>
+        let isInside: Bool
+    }
+
     struct Row {
         fileprivate(set) var values: [Float]
         fileprivate var widths: [CGFloat] = []
         fileprivate var height: CGFloat = -1
-        fileprivate var corners: [Bool] = []
+        fileprivate var corners: [Corner] = []
         fileprivate var line = Int.min
     }
 
@@ -354,38 +364,72 @@ struct LoomShapeCoverage {
             return
         }
         let above = row.line == y ? row.corners : corners(columns, y), below = corners(columns, y + 1)
-        for (index, x) in columns.enumerated() {
-            row.values[index] = above[index] && above[index + 1] && below[index] && below[index + 1] ? 1 : part(x: x, y: y)
+        for index in row.values.indices {
+            let a = above[index], b = above[index + 1], c = below[index], d = below[index + 1]
+            if a.isInside && b.isInside && c.isInside && d.isInside {
+                row.values[index] = 1
+            } else {
+                row.values[index] = touches(a.point, b.point, c.point, d.point) ? part(x: columns.lowerBound + index, y: y) : 0
+            }
         }
         (row.corners, row.line) = (below, y + 1)
     }
 
-    private func corners(_ columns: Range<Int>, _ y: Int) -> [Bool] {
-        (columns.lowerBound ... columns.upperBound).map { shape.contains(CGPoint(x: CGFloat($0), y: CGFloat(y)).applying(place)) }
+    private func corners(_ columns: Range<Int>, _ y: Int) -> [Corner] {
+        (columns.lowerBound ... columns.upperBound).map {
+            let point = place.point(Double($0), Double(y))
+            return Corner(point: point, isInside: contains(point))
+        }
+    }
+
+    @inline(__always)
+    private func contains(_ point: SIMD2<Double>) -> Bool {
+        if isEllipse {
+            let part = (point - center) / radius
+            return part.x * part.x + part.y * part.y <= 1
+        }
+        return point.x >= low.x && point.x < high.x && point.y >= low.y && point.y < high.y
+    }
+
+    private func touches(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>, _ d: SIMD2<Double>) -> Bool {
+        func nearest(_ center: Double, _ a: Double, _ b: Double, _ c: Double, _ d: Double) -> Double {
+            min(max(max(a, b), max(c, d)), max(min(min(a, b), min(c, d)), center))
+        }
+        return contains(SIMD2(nearest(center.x, a.x, b.x, c.x, d.x), nearest(center.y, a.y, b.y, c.y, d.y)))
     }
 
     private func part(x: Int, y: Int) -> Float {
-        let left = CGFloat(x), top = CGFloat(y)
-        if case let .ellipse(rect) = shape {
-            let a = CGPoint(x: left, y: top).applying(place)
-            let b = CGPoint(x: left + 1, y: top).applying(place)
-            let c = CGPoint(x: left, y: top + 1).applying(place)
-            let d = CGPoint(x: left + 1, y: top + 1).applying(place)
-            func nearest(_ center: CGFloat, _ a: CGFloat, _ b: CGFloat, _ c: CGFloat, _ d: CGFloat) -> CGFloat {
-                let low = min(min(a, b), min(c, d)), high = max(max(a, b), max(c, d))
-                return min(high, max(low, center))
+        let columns = Self.samples + Double(x), across = columns * place.across.x, down = columns * place.across.y
+        var hits = SIMD8<Int64>.zero
+        for row in 0 ..< 8 {
+            let shift = place.down * (Double(y) + Self.samples[row])
+            let xs = across + shift.x + place.origin.x, ys = down + shift.y + place.origin.y
+            let inside: SIMDMask<SIMD8<Int64>>
+            if isEllipse {
+                let u = (xs - center.x) / radius.x, v = (ys - center.y) / radius.y
+                inside = u * u + v * v .<= 1
+            } else {
+                inside = xs .>= low.x .& xs .< high.x .& ys .>= low.y .& ys .< high.y
             }
-            let closest = CGPoint(x: nearest(rect.midX, a.x, b.x, c.x, d.x), y: nearest(rect.midY, a.y, b.y, c.y, d.y))
-            if !shape.contains(closest) { return 0 }
+            hits = hits.replacing(with: hits &+ 1, where: inside)
         }
-        func holds(_ dx: CGFloat, _ dy: CGFloat) -> Bool { shape.contains(CGPoint(x: left + dx, y: top + dy).applying(place)) }
-        var hits = 0
-        let side = CGFloat(Self.grid)
-        for row in 0 ..< Self.grid {
-            for column in 0 ..< Self.grid where holds((CGFloat(column) + 0.5) / side, (CGFloat(row) + 0.5) / side) { hits += 1 }
-        }
-        return Float(hits) / Float(Self.grid * Self.grid)
+        return Float(hits.wrappedSum()) / 64
     }
+}
+
+struct LoomPixelPlace {
+    let across: SIMD2<Double>
+    let down: SIMD2<Double>
+    let origin: SIMD2<Double>
+
+    init(_ place: CGAffineTransform) {
+        across = SIMD2(Double(place.a), Double(place.b))
+        down = SIMD2(Double(place.c), Double(place.d))
+        origin = SIMD2(Double(place.tx), Double(place.ty))
+    }
+
+    @inline(__always)
+    func point(_ x: Double, _ y: Double) -> SIMD2<Double> { across * x + down * y + origin }
 }
 
 struct LoomLinearRamp {
