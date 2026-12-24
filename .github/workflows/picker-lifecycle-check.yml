@@ -15,16 +15,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [LoomPluginsTests, LoomPluginsCoreTests]
+        check: ["test-linux-parsers LoomPluginsTests", "test-linux-parsers LoomPluginsCoreTests", "test-linux-packages LoomPlugins"]
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
       run:
         shell: bash
+        working-directory: clean checkout
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: plugins-portable
+          path: clean checkout
           persist-credentials: false
       - uses: compnerd/gha-setup-swift@57fe462cd3c7b05ae8fcff79b00719312e305257 # main, 2026-10-29
         with:
@@ -39,37 +41,8 @@ jobs:
             [ $try = 4 ] && exit 1
             sleep $((try * 10))
           done
-      - name: Tests
+      - name: Check
         run: |
           set -o pipefail
           git log -1 --format='Checked commit %H'
-          python tools/test-linux-parsers ${{ matrix.suite }} 2>&1 | tee C:/test.log | grep -E "error:|failed|Fatal|crashed| in .* at |^\| Loom" | tail -300
-
-  mac:
-    runs-on: macos-26
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: plugins-portable
-          persist-credentials: false
-      - name: Newest Xcode
-        run: |
-          echo "DEVELOPER_DIR=$(ls -d /Applications/Xcode_[0-9]*.app | sort -V | tail -1)/Contents/Developer" >> "$GITHUB_ENV"
-      - name: Sources
-        run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          for try in 1 2 3 4; do
-            git submodule update --init --depth 1 -- packages/Loom third-party/twidget third-party/widget-sandbox && break
-            [ $try = 4 ] && exit 1
-            sleep $((try * 10))
-          done
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild -version && swift --version
-          swift build --build-tests --package-path packages/LoomPlugins --scratch-path "$RUNNER_TEMP/b" 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -vE "warning:|note:" | tail -120
-      - name: Tests
-        run: |
-          set -o pipefail
-          swift test --skip-build --package-path packages/LoomPlugins --scratch-path "$RUNNER_TEMP/b" 2>&1 | tee "$RUNNER_TEMP/test.log" | grep -E "error:|failed|Executed|Fatal" | tail -120
+          python tools/${{ matrix.check }} 2>&1 | tee C:/test.log | grep -E "error:|failed|Fatal|crashed| in .* at |^\| Loom|^Swift version" | tail -300
