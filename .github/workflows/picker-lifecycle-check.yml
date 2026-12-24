@@ -82,7 +82,7 @@ jobs:
       matrix:
         include:
           - { ref: ci-html-import-check, feature: EntertainmentUI, base: c7435967c8e1d76684d51d3266f79511bd69b6ce, machine: macos-26 }
-          - { ref: app-analytics-portable, feature: AppAnalytics, base: 49054f22, machine: macos-26 }
+          - { ref: app-analytics-portable, feature: AppAnalytics, base: fce28fb2c1a4bf1b02525a4ef7fd87b4123a20a5, machine: macos-26 }
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 150
     steps:
