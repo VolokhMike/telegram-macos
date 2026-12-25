@@ -101,7 +101,7 @@ private final class Snapshot {
 
     func start(_ transport: DesktopMapTileTransport) {
         let tiles = Array(pending.keys)
-        if tiles.isEmpty { finish(nil) }
+        if tiles.isEmpty { finish { nil } }
         for tile in tiles {
             guard lock.withLock({ pending[tile] != nil }) else { return }
             let token = transport.load256RGBA(tile) { [weak self] bytes in
@@ -125,7 +125,7 @@ private final class Snapshot {
         guard let bytes, bytes.count == 256 * 256 * 4 else {
             pending.removeAll()
             lock.unlock()
-            finish(nil)
+            finish { nil }
             return
         }
         let token = active.removeValue(forKey: tile)
@@ -143,7 +143,7 @@ private final class Snapshot {
         lock.unlock()
         withExtendedLifetime(token) {}
         guard done else { return }
-        finish(encode(pixels, width, height, 0.7))
+        finish { self.encode(self.pixels, self.width, self.height, 0.7) }
     }
 
     private func drain() -> [DesktopMapTile: PlatformObservation] {
@@ -163,10 +163,12 @@ private final class Snapshot {
         }
     }
 
-    private func finish(_ data: Data?) {
+    private func finish(_ data: @escaping () -> Data?) {
         let tokens = lock.withLock { drain() }
         for token in tokens.values { token.cancel() }
         deliver {
+            guard self.lock.withLock({ self.completion != nil }) else { return }
+            let data = data()
             self.lock.withLock {
                 defer { self.completion = nil }
                 return self.completion

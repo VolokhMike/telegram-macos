@@ -65,7 +65,7 @@ final class HeadlessPlatform: PlatformServicing, PlatformVideoSamples {
         self.pasteboard = pasteboard ?? MemoryPasteboard()
         self.screens = screens ?? HeadlessScreens()
         self.notifications = notifications ?? HeadlessNotifications()
-        self.mapSnapshots = mapSnapshots ?? HeadlessMapSnapshots.shared
+        self.mapSnapshots = mapSnapshots ?? TileMapSnapshots.shared
         self.filePanels = filePanels ?? HeadlessFilePanels()
         self.isolatedHelpers = isolatedHelpers
         self.capturePermissions = capturePermissions

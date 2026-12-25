@@ -9,8 +9,10 @@ final class DesktopMapSnapshotsTests: XCTestCase {
         var cancellationCount: Int { lock.withLock { cancelled.count } }
         var replies: [DesktopMapTile: ([UInt8]?) -> Void] = [:]
         var synchronous = false
+        var onLoad: () -> Void = {}
 
         func load256RGBA(_ tile: DesktopMapTile, completion: @escaping ([UInt8]?) -> Void) -> PlatformObservation {
+            onLoad()
             replies[tile] = completion
             if synchronous { completion(Self.image(tile)) }
             return PlatformBlockObservation {
@@ -179,5 +181,50 @@ final class DesktopMapSnapshotsTests: XCTestCase {
         }
         XCTAssertEqual(results, [nil])
         observation.cancel()
+    }
+
+    private func place(_ completion: @escaping (Data?) -> Void) -> PlatformObservation {
+        Platform.headless().mapSnapshots.jpeg(request(), completion: completion)
+    }
+
+    private func use(_ source: Tiles) {
+        let previous = Platform.mapTiles
+        addTeardownBlock { Platform.mapTiles = previous }
+        Platform.mapTiles = { style, isDark in
+            XCTAssertEqual(style, .standard)
+            XCTAssertFalse(isDark)
+            return source
+        }
+    }
+
+    func testThePictureOfAPlaceIsMadeFromTheTilesOfTheMap() throws {
+        tiles.synchronous = true
+        use(tiles)
+        var pixels: [UInt8] = []
+        _ = DesktopMapSnapshots(transport: tiles, encodeJPEG: { bytes, _, _, _ in pixels = bytes; return nil }, deliver: { $0() }).jpeg(request()) { _ in }
+        let expected = try XCTUnwrap(PlatformPhotoJPEG.encode(width: 2, height: 2, quality: 0.7, layout: .premultipliedRGBA) { rows in
+            Array(pixels[rows.lowerBound * 8 ..< rows.upperBound * 8])
+        })
+        tiles.onLoad = { XCTAssertTrue(Thread.isMainThread) }
+        let done = expectation(description: "picture")
+        DispatchQueue.global().async {
+            var observation: PlatformObservation?
+            observation = self.place {
+                XCTAssertFalse(Thread.isMainThread)
+                XCTAssertEqual($0, expected)
+                observation = nil
+                done.fulfill()
+            }
+        }
+        wait(for: [done], timeout: 5)
+    }
+
+    func testAPictureThatIsNoLongerWantedLoadsNothing() {
+        use(tiles)
+        place { _ in XCTFail() }.cancel()
+        let done = expectation(description: "main")
+        DispatchQueue.main.async { done.fulfill() }
+        wait(for: [done], timeout: 5)
+        XCTAssertTrue(tiles.replies.isEmpty)
     }
 }

@@ -29,14 +29,28 @@ public protocol PlatformMapSnapshots: AnyObject {
 }
 
 public extension PlatformServicing {
-    var mapSnapshots: PlatformMapSnapshots { HeadlessMapSnapshots.shared }
+    var mapSnapshots: PlatformMapSnapshots { TileMapSnapshots.shared }
 }
 
-final class HeadlessMapSnapshots: PlatformMapSnapshots {
-    static let shared = HeadlessMapSnapshots()
+final class TileMapSnapshots: PlatformMapSnapshots {
+    static let shared = TileMapSnapshots()
 
     func jpeg(_ request: PlatformMapSnapshotRequest, completion: @escaping (Data?) -> Void) -> PlatformObservation {
-        completion(nil)
-        return PlatformBlockObservation {}
+        guard let tiles = Platform.mapTiles(.standard, false) else {
+            completion(nil)
+            return PlatformBlockObservation {}
+        }
+        let pending = PendingLocationRequest<Data?>(onMain: { $0() }, completion: completion)
+        DispatchQueue.main.async { [weak pending] in
+            guard let pending, pending.isActive else { return }
+            pending.keep(DesktopMapSnapshots(transport: tiles, encodeJPEG: Self.encode).jpeg(request) { [weak pending] in pending?.finish($0) })
+        }
+        return pending
+    }
+
+    private static func encode(_ pixels: [UInt8], width: Int, height: Int, quality: Double) -> Data? {
+        PlatformPhotoJPEG.encode(width: width, height: height, quality: Float(quality), layout: .premultipliedRGBA) { rows in
+            Array(pixels[rows.lowerBound * width * 4 ..< rows.upperBound * width * 4])
+        }
     }
 }
