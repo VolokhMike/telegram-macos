@@ -78,6 +78,7 @@ SUITES = [
     {"package": "LottiePlayer", "suite": "LottieFrameStorageTests", "submodules": []},
     {"package": "ModelPreviewUI", "suite": "ModelPreviewPolicyTests", "submodules": [], "optimized": False},
     {"package": "ModelPreviewUI", "suite": "ModelPreviewClientTests", "submodules": ["packages/Loom"]},
+    {"package": "ModelPreviewUI", "suite": "ModelPreviewCoreTests", "submodules": ["packages/Loom"], "platform": "linux"},
     {"package": "ModelPreviewUI", "suite": "ModelPreviewReadersTests", "submodules": ["packages/Loom"], "platform": "linux"},
     {"package": "Strings", "suite": "ColorLiteralsTests", "submodules": ["packages/Loom"]},
     {"package": "ImageCanvasUI", "suite": "CanvasMetricsTests", "submodules": []},

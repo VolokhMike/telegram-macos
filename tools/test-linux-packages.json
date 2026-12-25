@@ -51,6 +51,7 @@
     "LoomAppKit",
     "LottiePlayer",
     "MediaRecorder",
+    "ModelPreviewUI",
     "OnDeviceSpeech",
     "PeerMediaUI",
     "PeerModerationUI",

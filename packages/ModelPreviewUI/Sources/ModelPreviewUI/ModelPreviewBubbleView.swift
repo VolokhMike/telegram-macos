@@ -56,8 +56,12 @@ public final class ModelPreviewBubbleView {
             return nil
         }
         let media: LoomNativeControlFactory = { [weak self] element, _ in
-            guard element.style.image == "modelpreview:live", let live = (self?.liveView?.host as? LoomHost)?.appKitView else { return nil }
-            return LoomNativeContainer.wrapping(LoomDocumentModalView.HostedControl(view: live))
+            guard element.style.image == "modelpreview:live", let live = self?.liveView?.host as? LoomHost else { return nil }
+            #if canImport(AppKit)
+            return live.appKitView.map { LoomNativeContainer.wrapping(LoomDocumentModalView.HostedControl(view: $0)) }
+            #else
+            return LoomViewSlot(live)
+            #endif
         }
         let environment = LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }
         screen = LoomEmbeddedScreen(Self.source, environment: environment, account: nil, frame: .zero, images: images, media: media,
@@ -73,10 +77,12 @@ public final class ModelPreviewBubbleView {
         }
         view.onHostPrimaryPointer = { [weak self] event, _ in self?.handle(event) ?? false }
         view.onHostMagnify = { [weak self] event in self?.handle(event) ?? false }
+        #if canImport(AppKit)
         view.onHostScrollWheel = { [weak view] event in
             view?.nextResponder?.scrollWheel(with: event)
             return true
         }
+        #endif
     }
 
     deinit {
@@ -225,7 +231,8 @@ public final class ModelPreviewBubbleView {
         ModelPreviewLivePool.shared.release(live, from: self)
     }
 
-    private func handle(_ event: PlatformInputEvent) -> Bool {
+    private func handle(_ event: LoomInputEvent) -> Bool {
+        guard let event = event.platformEvent else { return false }
         let input: ModelPreviewBubbleInput
         switch event.kind {
         case .mouseDown:

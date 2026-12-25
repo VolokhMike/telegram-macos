@@ -241,4 +241,16 @@ final class ModelPreviewRemoteTests: XCTestCase {
         unblock.signal()
         XCTAssertLessThanOrEqual(after - before, ModelPreviewAdmission.maximumRequests)
     }
+
+    func testRemoteWithoutServiceIsUnavailable() {
+        let remote = ModelPreviewRemote()
+        XCTAssertFalse(remote.isAvailable)
+        let done = expectation(description: "reply")
+        remote.importModel(path: "/dev/null", fileExtension: "obj") { result in
+            XCTAssertEqual(result, .failure(.unavailable))
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 1)
+        XCTAssertFalse(ModelPreviewRemote.isEmbedded(in: Bundle(for: ModelPreviewRemoteTests.self)))
+    }
 }

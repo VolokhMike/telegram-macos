@@ -1,28 +1,16 @@
 import XCTest
+#if canImport(simd)
 import simd
+#else
+import LoomSIMD
+#endif
 @testable import ModelPreviewCore
-@testable import ModelPreviewImport
 
 func littleEndianBytes(_ value: UInt32) -> [UInt8] {
     return (0 ..< 4).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) }
 }
 
 final class ModelPreviewSkeletonTests: XCTestCase {
-    private var fixturesDirectory: URL {
-        URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("Fixtures", isDirectory: true)
-    }
-
-    private func makeMatrix(t: SIMD3<Float>, r: SIMD4<Float>, s: SIMD3<Float>) -> simd_float4x4 {
-        let q = simd_quatf(vector: r)
-        let rot = simd_float4x4(q)
-        let scale = simd_float4x4(diagonal: SIMD4<Float>(s.x, s.y, s.z, 1))
-        var m = rot * scale
-        m.columns.3 = SIMD4<Float>(t.x, t.y, t.z, 1)
-        return m
-    }
-
     private func sampleSkinnedPayload() -> ModelPreviewPayload {
         let j0 = ModelPreviewPayload.Joint(
             name: "base",
@@ -83,93 +71,6 @@ final class ModelPreviewSkeletonTests: XCTestCase {
             skeleton: ModelPreviewPayload.Skeleton(joints: [j0, j1]),
             animations: [clip]
         )
-    }
-
-    func testExtractHeroUsdzFixtureSkeletonClipsAndTexture() throws {
-        let url = fixturesDirectory.appendingPathComponent("hero.usdz")
-        let payload = try ModelPreviewImporter.importPayload(url: url, limits: .standard)
-        try payload.validate(limits: .standard)
-
-        let skeleton = try XCTUnwrap(payload.skeleton)
-        XCTAssertEqual(skeleton.joints.count, 13)
-        XCTAssertEqual(skeleton.joints[0].name, "root")
-        XCTAssertEqual(skeleton.joints[0].parentIndex, -1)
-        let jointNames = Set(skeleton.joints.map(\.name))
-        for expected in ["root", "hips", "torso", "head", "leftArm", "rightHand", "leftLeg", "rightShin"] {
-            XCTAssertTrue(jointNames.contains(expected), "missing joint \(expected)")
-        }
-
-        var worldBind = [simd_float4x4](repeating: matrix_identity_float4x4, count: skeleton.joints.count)
-        for i in 0 ..< skeleton.joints.count {
-            let j = skeleton.joints[i]
-            let local = makeMatrix(t: j.bindTranslation, r: j.bindRotation, s: j.bindScale)
-            worldBind[i] = j.parentIndex >= 0 ? worldBind[Int(j.parentIndex)] * local : local
-            let product = worldBind[i] * j.inverseBindMatrix
-            for c in 0 ..< 4 {
-                for r in 0 ..< 4 {
-                    let expected: Float = c == r ? 1 : 0
-                    XCTAssertEqual(product[c][r], expected, accuracy: 1e-3, "joint \(j.name) bind*invBind [\(c),\(r)]")
-                }
-            }
-        }
-
-        XCTAssertFalse(payload.meshes.isEmpty)
-        for mesh in payload.meshes {
-            XCTAssertTrue(mesh.isSkinned)
-            XCTAssertEqual(mesh.jointIndices.count, mesh.vertexCount * 4)
-            XCTAssertEqual(mesh.jointWeights.count, mesh.vertexCount * 4)
-            for v in 0 ..< mesh.vertexCount {
-                let sum = mesh.jointWeights[v * 4] + mesh.jointWeights[v * 4 + 1] + mesh.jointWeights[v * 4 + 2] + mesh.jointWeights[v * 4 + 3]
-                XCTAssertEqual(sum, 1.0, accuracy: 1e-3)
-            }
-        }
-
-        let clipNames = Set(payload.animations.map(\.name))
-        XCTAssertEqual(clipNames, Set(["idle", "walk", "run", "jump"]))
-        let walk = try XCTUnwrap(payload.animations.first(where: { $0.name == "walk" }))
-        XCTAssertEqual(walk.duration, 1.0, accuracy: 0.05)
-        XCTAssertGreaterThanOrEqual(walk.tracks.count, 8)
-        let run = try XCTUnwrap(payload.animations.first(where: { $0.name == "run" }))
-        XCTAssertEqual(run.duration, 0.5, accuracy: 0.05)
-        let jump = try XCTUnwrap(payload.animations.first(where: { $0.name == "jump" }))
-        XCTAssertEqual(jump.duration, 0.75, accuracy: 0.05)
-
-        XCTAssertEqual(payload.textures.count, 1)
-        XCTAssertEqual(payload.textures[0].width, 64)
-        XCTAssertEqual(payload.textures[0].height, 64)
-        XCTAssertEqual(payload.materials.count, 1)
-        XCTAssertEqual(payload.materials[0].texture, 0)
-        XCTAssertEqual(payload.materials[0].lighting, .physicallyBased)
-
-        let wire = payload.encoded()
-        let decoded = try ModelPreviewPayload.decode(wire, limits: .standard)
-        XCTAssertEqual(decoded, payload)
-        let decodedPlugin = try ModelPreviewPayload.decode(wire, limits: .plugin)
-        XCTAssertEqual(decodedPlugin, payload)
-    }
-
-    func testExtractTwoBoneUsdzFixtureExactMath() throws {
-        let url = fixturesDirectory.appendingPathComponent("two_bone.usdz")
-        let payload = try ModelPreviewImporter.importPayload(url: url, limits: .standard)
-        try payload.validate(limits: .standard)
-
-        let skeleton = try XCTUnwrap(payload.skeleton)
-        XCTAssertEqual(skeleton.joints.count, 2)
-        XCTAssertEqual(skeleton.joints[0].name, "base")
-        XCTAssertEqual(skeleton.joints[0].parentIndex, -1)
-        XCTAssertEqual(skeleton.joints[1].name, "tip")
-        XCTAssertEqual(skeleton.joints[1].parentIndex, 0)
-        XCTAssertEqual(skeleton.joints[1].bindTranslation.y, 1.0, accuracy: 1e-3)
-        XCTAssertEqual(skeleton.joints[1].inverseBindMatrix.columns.3.y, -1.0, accuracy: 1e-3)
-
-        let clip = try XCTUnwrap(payload.animations.first(where: { $0.name == "bend" }))
-        XCTAssertEqual(clip.duration, 1.0, accuracy: 0.05)
-        let tipTrack = try XCTUnwrap(clip.tracks.first(where: { $0.jointIndex == 1 }))
-        XCTAssertGreaterThanOrEqual(tipTrack.times.count, 2)
-        let lastIdx = (tipTrack.times.count - 1) * 4
-        let qEnd = SIMD4<Float>(tipTrack.rotations[lastIdx], tipTrack.rotations[lastIdx + 1], tipTrack.rotations[lastIdx + 2], tipTrack.rotations[lastIdx + 3])
-        let expected = simd_quatf(angle: .pi / 2, axis: SIMD3(0, 0, 1)).vector
-        XCTAssertEqual(abs(simd_dot(qEnd, expected)), 1.0, accuracy: 1e-3)
     }
 
     func testV2RoundTripAndTruncationAndTrailingBytes() throws {
