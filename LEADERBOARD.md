@@ -47,8 +47,8 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 
 | # | Contributor | Points | Title | Merged PRs | Hard or expert | Arena |
 |---:|---|---:|---|---:|---:|---:|
-| 1 🥇 | [@lexeler](https://github.com/lexeler) | 17861 | Legend | 228 | 129 | 4877 |
-| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16796 | Legend | 805 | 127 | 3574 |
+| 1 🥇 | [@lexeler](https://github.com/lexeler) | 17899 | Legend | 229 | 129 | 4877 |
+| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16844 | Legend | 807 | 127 | 3574 |
 | 3 🥉 | [@lincoln-study](https://github.com/lincoln-study) | 9623 | Legend | 141 | 77 | 2382 |
 | 4 | [@PeterTokmakov](https://github.com/PeterTokmakov) | 7916 | Legend | 376 | 89 | 1309 |
 | 5 | [@akamevsworld](https://github.com/akamevsworld) | 7664 | Legend | 354 | 62 | 3431 |
@@ -62,12 +62,12 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 | 13 | [@scarexx](https://github.com/scarexx) | 3372 | Legend | 103 | 34 | 154 |
 | 14 | [@adirov](https://github.com/adirov) | 3355 | Legend | 53 | 29 | 413 |
 | 15 | [@shttrkk](https://github.com/shttrkk) | 3331 | Legend | 76 | 27 | 433 |
-| 16 | [@Jevga22](https://github.com/Jevga22) | 3125 | Legend | 76 | 25 | 57 |
-| 17 | [@vezmenov](https://github.com/vezmenov) | 3065 | Legend | 87 | 15 | 154 |
+| 16 | [@Jevga22](https://github.com/Jevga22) | 3163 | Legend | 77 | 25 | 57 |
+| 17 | [@vezmenov](https://github.com/vezmenov) | 3080 | Legend | 88 | 15 | 154 |
 | 18 | [@fizicore](https://github.com/fizicore) | 2899 | Legend | 54 | 32 | 126 |
 | 19 | [@MYRSGRAL](https://github.com/MYRSGRAL) | 2780 | Legend | 167 | 41 | 452 |
 | 20 | [@korolevpavel](https://github.com/korolevpavel) | 2469 | Legend | 124 | 6 | 214 |
-| 21 | [@null00x](https://github.com/null00x) | 2360 | Legend | 40 | 20 | 651 |
+| 21 | [@null00x](https://github.com/null00x) | 2375 | Legend | 41 | 20 | 651 |
 | 22 | [@Ampermetorka](https://github.com/Ampermetorka) | 2353 | Legend | 52 | 22 | 76 |
 | 23 | [@Stognushenko12](https://github.com/Stognushenko12) | 2347 | Legend | 72 | 26 | – |
 | 24 | [@Radomir-Aksenenko](https://github.com/Radomir-Aksenenko) | 2201 | Legend | 86 | 12 | 329 |
