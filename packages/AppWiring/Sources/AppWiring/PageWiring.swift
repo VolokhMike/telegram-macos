@@ -2,6 +2,7 @@ import AvatarEditorUI
 import CallsUI
 import ChannelSettingsUI
 import ChatCore
+import ChatExportUI
 import ChatHistoryModel
 import ChatUI
 import EntertainmentUI
@@ -38,6 +39,7 @@ import WebAppUI
 
 public extension AppHooks {
     internal static func installPages() {
+        sweepExportStaging()
         LottiePlayerView.registerAnimationSlot()
         LockdownDialogsHooks.renderLockFrames = renderLockFrames
         connectSceneEffects()
