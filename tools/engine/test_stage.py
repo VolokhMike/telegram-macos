@@ -381,8 +381,13 @@ class EngineTests(FolderTests):
 
 @unittest.skipUnless(sys.platform in ("linux", "win32") and shutil.which("swift"), "builds a package on Linux or Windows")
 class DependentTests(FolderTests):
+    def swift_build(self, *flags):
+        return subprocess.run(["swift", "build", "--package-path", str(self.root), *flags], check=True, capture_output=True, encoding="utf-8").stdout.strip()
+
     def output(self):
-        return subprocess.run(["swift", "run", "--package-path", str(self.root), "App"], check=True, capture_output=True, encoding="utf-8").stdout.strip()
+        self.swift_build()
+        program = Path(self.swift_build("--show-bin-path")) / ("App.exe" if sys.platform == "win32" else "App")
+        return subprocess.run([program], check=True, capture_output=True, encoding="utf-8").stdout.strip()
 
     def test_a_changed_engine_module_rebuilds_what_uses_it(self):
         setting = re.search(r'^    (\.unsafeFlags\(\[[^]]*"-disable-incremental-imports"].*\)),$', stage.manifest(), re.M).group(1)
