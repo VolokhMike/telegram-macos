@@ -47,21 +47,21 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 
 | # | Contributor | Points | Title | Merged PRs | Hard or expert | Arena |
 |---:|---|---:|---|---:|---:|---:|
-| 1 🥇 | [@lexeler](https://github.com/lexeler) | 17823 | Legend | 227 | 129 | 4877 |
-| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16721 | Legend | 804 | 126 | 3574 |
-| 3 🥉 | [@lincoln-study](https://github.com/lincoln-study) | 9435 | Legend | 138 | 75 | 2382 |
+| 1 🥇 | [@lexeler](https://github.com/lexeler) | 17861 | Legend | 228 | 129 | 4877 |
+| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16796 | Legend | 805 | 127 | 3574 |
+| 3 🥉 | [@lincoln-study](https://github.com/lincoln-study) | 9585 | Legend | 140 | 77 | 2382 |
 | 4 | [@PeterTokmakov](https://github.com/PeterTokmakov) | 7916 | Legend | 376 | 89 | 1309 |
 | 5 | [@akamevsworld](https://github.com/akamevsworld) | 7664 | Legend | 354 | 62 | 3431 |
 | 6 | [@vedma1337](https://github.com/vedma1337) | 7364 | Legend | 179 | 46 | 1923 |
 | 7 | [@idkemty](https://github.com/idkemty) | 5208 | Legend | 387 | 32 | 319 |
-| 8 | [@prorok210](https://github.com/prorok210) | 4835 | Legend | 92 | 47 | 665 |
+| 8 | [@prorok210](https://github.com/prorok210) | 4860 | Legend | 93 | 47 | 665 |
 | 9 | [@amrual](https://github.com/amrual) | 4184 | Legend | 57 | 14 | 2178 |
 | 10 | [@markovvii](https://github.com/markovvii) | 4120 | Legend | 72 | 38 | 410 |
 | 11 | [@DanielLetto2020](https://github.com/DanielLetto2020) | 3811 | Legend | 87 | 29 | 2133 |
 | 12 | [@savvax](https://github.com/savvax) | 3694 | Legend | 72 | 33 | 297 |
-| 13 | [@adirov](https://github.com/adirov) | 3355 | Legend | 53 | 29 | 413 |
-| 14 | [@shttrkk](https://github.com/shttrkk) | 3331 | Legend | 76 | 27 | 433 |
-| 15 | [@scarexx](https://github.com/scarexx) | 3296 | Legend | 101 | 34 | 154 |
+| 13 | [@scarexx](https://github.com/scarexx) | 3372 | Legend | 103 | 34 | 154 |
+| 14 | [@adirov](https://github.com/adirov) | 3355 | Legend | 53 | 29 | 413 |
+| 15 | [@shttrkk](https://github.com/shttrkk) | 3331 | Legend | 76 | 27 | 433 |
 | 16 | [@Jevga22](https://github.com/Jevga22) | 3125 | Legend | 76 | 25 | 57 |
 | 17 | [@vezmenov](https://github.com/vezmenov) | 3065 | Legend | 87 | 15 | 154 |
 | 18 | [@fizicore](https://github.com/fizicore) | 2899 | Legend | 54 | 32 | 126 |
@@ -160,11 +160,11 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 | 111 | [@egorprh](https://github.com/egorprh) | 218 | Regular | 20 | 0 | – |
 | 112 | [@viteax](https://github.com/viteax) | 215 | Regular | 12 | 2 | 10 |
 | 113 | [@esurvanov](https://github.com/esurvanov) | 214 | Regular | 5 | 1 | – |
-| 114 | [@gistrec](https://github.com/gistrec) | 212 | Regular | 6 | 1 | 75 |
-| 115 | [@maximlafe](https://github.com/maximlafe) | 210 | Regular | 8 | 0 | 3 |
-| 116 | [@07MAXQ](https://github.com/07MAXQ) | 207 | Regular | 14 | 0 | – |
-| 117 | [@MrJackcall](https://github.com/MrJackcall) | 201 | Regular | 32 | 1 | 18 |
-| 118 | [@IMBACOD](https://github.com/IMBACOD) | 198 | Regular | 12 | 0 | – |
+| 114 | [@IMBACOD](https://github.com/IMBACOD) | 213 | Regular | 13 | 0 | – |
+| 115 | [@gistrec](https://github.com/gistrec) | 212 | Regular | 6 | 1 | 75 |
+| 116 | [@maximlafe](https://github.com/maximlafe) | 210 | Regular | 8 | 0 | 3 |
+| 117 | [@07MAXQ](https://github.com/07MAXQ) | 207 | Regular | 14 | 0 | – |
+| 118 | [@MrJackcall](https://github.com/MrJackcall) | 201 | Regular | 32 | 1 | 18 |
 | 119 | [@abubakrmmarufov-tech](https://github.com/abubakrmmarufov-tech) | 175 | Regular | 10 | 1 | 3 |
 | 120 | [@mrzavhorodnii](https://github.com/mrzavhorodnii) | 166 | Regular | 7 | 2 | – |
 | 121 | [@divefoojewi](https://github.com/divefoojewi) | 164 | Regular | 10 | 0 | 55 |
