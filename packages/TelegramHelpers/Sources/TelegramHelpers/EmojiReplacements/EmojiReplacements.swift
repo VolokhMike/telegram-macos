@@ -1,7 +1,9 @@
 import Foundation
 import Strings
 
-let emojiReplacements:[String:String] = {
+let emojiReplacements: [String: String] = makeEmojiReplacements()
+
+private func makeEmojiReplacements() -> [String: String] {
     var dictionary:[String:String] = [:]
     dictionary[":grinning:"] = "😀"
     dictionary[":grin:"] = "😁"
@@ -1191,10 +1193,8 @@ let emojiReplacements:[String:String] = {
     dictionary["<_<"] = "🌝"
     dictionary[">_>"] = "🌚"
     dictionary["9_9"] = "🙄"
-    
-    
     return dictionary
-}()
+}
 
 private let emojiShortcutStarts: [Bool] = {
     var starts = Array(repeating: false, count: 128)
