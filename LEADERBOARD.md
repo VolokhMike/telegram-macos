@@ -48,7 +48,7 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 | # | Contributor | Points | Title | Merged PRs | Hard or expert | Arena |
 |---:|---|---:|---|---:|---:|---:|
 | 1 🥇 | [@lexeler](https://github.com/lexeler) | 17710 | Legend | 225 | 128 | 4877 |
-| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16570 | Legend | 801 | 125 | 3574 |
+| 2 🥈 | [@kremnyi](https://github.com/kremnyi) | 16608 | Legend | 802 | 125 | 3574 |
 | 3 🥉 | [@lincoln-study](https://github.com/lincoln-study) | 9283 | Legend | 134 | 75 | 2382 |
 | 4 | [@PeterTokmakov](https://github.com/PeterTokmakov) | 7916 | Legend | 376 | 89 | 1309 |
 | 5 | [@akamevsworld](https://github.com/akamevsworld) | 7649 | Legend | 353 | 62 | 3431 |
@@ -77,8 +77,8 @@ Titles: Newcomer, Contributor (50), Regular (150), Core (300), Legend (600).
 | 28 | [@Zebatuq](https://github.com/Zebatuq) | 1993 | Legend | 56 | 8 | 30 |
 | 29 | [@Alkury](https://github.com/Alkury) | 1878 | Legend | 55 | 12 | 108 |
 | 30 | [@le-sanzhar](https://github.com/le-sanzhar) | 1809 | Legend | 30 | 14 | 319 |
-| 31 | [@Zhelobov](https://github.com/Zhelobov) | 1793 | Legend | 70 | 42 | 9 |
-| 32 | [@bozzhik](https://github.com/bozzhik) | 1759 | Legend | 32 | 16 | 166 |
+| 31 | [@bozzhik](https://github.com/bozzhik) | 1797 | Legend | 33 | 16 | 166 |
+| 32 | [@Zhelobov](https://github.com/Zhelobov) | 1793 | Legend | 70 | 42 | 9 |
 | 33 | [@null-nick](https://github.com/null-nick) | 1663 | Legend | 96 | 13 | 6 |
 | 34 | [@TinyFrontier](https://github.com/TinyFrontier) | 1572 | Legend | 25 | 15 | – |
 | 35 | [@4RH1T3CT0R7](https://github.com/4RH1T3CT0R7) | 1471 | Legend | 34 | 12 | 80 |
