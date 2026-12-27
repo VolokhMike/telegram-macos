@@ -17,7 +17,7 @@ final class BotProfileWidgetPolicyTests: XCTestCase {
         XCTAssertFalse(UserInfoState().showsBotInfo)
         LockdownMode.setRule(.never, for: .miniApps)
         XCTAssertTrue(UserInfoState().showsBotInfo)
-        XCTAssertTrue(UserInfoState(editingState: nil, savingData: false, updatingPhotoState: nil, suggestingPhotoState: nil, businessHoursRevealed: false, businessHoursDisplayMyTimezone: true).showsBotInfo)
+        XCTAssertTrue(UserInfoState(editingState: nil, updatingPhotoState: nil, suggestingPhotoState: nil, businessHoursRevealed: false, businessHoursDisplayMyTimezone: true).showsBotInfo)
         LockdownMode.setRule(.allow, for: .miniApps)
         XCTAssertFalse(UserInfoState().showsBotInfo)
         LockdownMode.isEnabled = false

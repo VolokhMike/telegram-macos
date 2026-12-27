@@ -16,7 +16,6 @@ struct PeerInfoManagedEditingState: Equatable {
 
 struct PeerInfoManagedState: PeerInfoState {
     var editingState: PeerInfoManagedEditingState?
-    var savingData = false
     var updatingPhotoState: PeerInfoUpdatingPhotoState?
 }
 
@@ -27,6 +26,7 @@ class PeerInfoManagedArguments<Context: AccountContextProtocol>: PeerInfoArgumen
     let visibilitySetupDisposable = MetaDisposable()
 
     var isBroadcastInfo: Bool { false }
+    override var isEditing: Bool { (state as? PeerInfoManagedState)?.editingState != nil }
 
     private(set) lazy var linksManager: (raw: AnyObject?, effectiveCount: Signal<Int32, NoError>) = {
         let created = AppActions.perform(.peerInfoMakeInviteLinksManager, context, peerId) ?? nil
@@ -106,10 +106,7 @@ class PeerInfoManagedArguments<Context: AccountContextProtocol>: PeerInfoArgumen
 
     override func dismissEdition() {
         welcome.set(nil)
-        updateState {
-            $0.savingData = false
-            $0.editingState = nil
-        }
+        updateState { $0.editingState = nil }
     }
 
     func updateEditingName(_ name: String, refreshRows: Bool = true) {
@@ -137,7 +134,6 @@ class PeerInfoManagedArguments<Context: AccountContextProtocol>: PeerInfoArgumen
             let group = isBroadcastInfo ? nil : peerView.cachedData as? CachedGroupData
             guard channel != nil || group != nil else { return false }
             updateState {
-                $0.savingData = false
                 $0.editingState = .init(editingName: peer.displayTitle, editingDescriptionText: channel?.about ?? group?.about ?? "")
             }
             if LoomSkinHost.token("profileFieldLayout", screen: "peerinfo.root") == 1,
@@ -155,16 +151,13 @@ class PeerInfoManagedArguments<Context: AccountContextProtocol>: PeerInfoArgumen
         guard !changes.invalid else { return false }
         let signatures = draft?.signatureFlags, translate = draft?.autoTranslate
         guard changes.changed || signatures != nil || translate != nil else { dismissEdition(); return true }
-        updateState { $0.savingData = true }
-        let title: Signal<Void, NoError> = changes.title.map {
-            context.engine.peers.updatePeerTitle(peerId: peerId, title: $0) |> `catch` { _ in .complete() }
-        } ?? .complete()
-        let description: Signal<Void, NoError> = changes.description.map {
-            context.engine.peers.updatePeerDescription(peerId: peerId, description: $0.isEmpty ? nil : $0) |> `catch` { _ in .complete() }
-        } ?? .complete()
-        let signing = signatures.map { context.engine.peers.toggleShouldChannelMessagesSignatures(peerId: peerId, signaturesEnabled: $0.contains(.messagesShouldHaveSignatures), profilesEnabled: $0.contains(.messagesShouldHaveProfiles)) } ?? .complete()
-        let translation = translate.map { context.engine.peers.toggleAutoTranslation(peerId: peerId, enabled: $0) } ?? .complete()
-        submitEdits(combineLatest(title, description, signing, translation), controller: controller)
+        let peers = context.engine.peers
+        submitEdits([
+            changes.title.map { peerInfoSaved(peers.updatePeerTitle(peerId: peerId, title: $0)) },
+            changes.description.map { peerInfoSaved(peers.updatePeerDescription(peerId: peerId, description: $0.isEmpty ? nil : $0)) },
+            signatures.map { peerInfoSaved(peers.toggleShouldChannelMessagesSignatures(peerId: peerId, signaturesEnabled: $0.contains(.messagesShouldHaveSignatures), profilesEnabled: $0.contains(.messagesShouldHaveProfiles))) },
+            translate.map { peerInfoSaved(peers.toggleAutoTranslation(peerId: peerId, enabled: $0)) }
+        ].compactMap { $0 }, controller: controller)
         return true
     }
 }

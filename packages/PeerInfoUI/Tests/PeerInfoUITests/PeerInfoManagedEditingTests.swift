@@ -5,13 +5,24 @@ import XCTest
 @testable import PeerInfoUI
 
 final class PeerInfoManagedEditingTests: XCTestCase {
+    func testOneRefusedRequestMeansThatTheEditWasNotSaved() {
+        func answers(_ requests: Signal<Void, UpdatePeerTitleError>...) -> [Bool] {
+            var answers: [Bool] = []
+            _ = combineLatest(requests.map(peerInfoSaved)).start(next: { answers.append($0.allSatisfy { $0 }) })
+            return answers
+        }
+        XCTAssertEqual(answers(.single(()), .complete()), [true])
+        XCTAssertEqual(answers(.single(()), .fail(.generic)), [false])
+        XCTAssertEqual(answers(.never(), .fail(.generic)), [])
+    }
+
     func testGroupAndChannelEditsPublishTheSameStateAndAnalytics() {
         let peer = PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(4))
         let group = testGroupArgs(peerId: peer)
         let channel = testChannelArgs(peerId: peer)
         func snapshot(_ arguments: PeerInfoArguments<EntryTestContext>) -> (String?, String?, Bool) {
             let state = arguments.state as? PeerInfoManagedState
-            return (state?.editingState?.editingName, state?.editingState?.editingDescriptionText, state?.savingData ?? false)
+            return (state?.editingState?.editingName, state?.editingState?.editingDescriptionText, arguments.isLoomEditSaving)
         }
         checkEditing(arguments: group, changeName: group.updateEditingName, changeDescription: group.updateEditingDescriptionText, current: { snapshot(group) }, seed: {
             group.updateState { $0.editingState = .init(editingName: "Original", editingDescriptionText: "About") }

@@ -56,7 +56,8 @@ class PeerInfoArguments<Context: AccountContextProtocol> {
     func loomEditSession(matching id: Int) -> PeerInfoEditSession? { editSession.with { $0?.id == id ? $0 : nil } }
     var ownedLoomEditSession: PeerInfoEditSession? { editSession.with { $0 } }
     var isLoomEditSaving: Bool { ownedLoomEditSession?.hasPendingLoomSubmission == true }
-    func acceptsLoomEditInput(session id: Int, savingData: Bool) -> Bool { loomEditSession(matching: id)?.acceptsInput(savingData: savingData) == true }
+    var isEditing: Bool { false }
+    func acceptsLoomEditInput(session id: Int) -> Bool { loomEditSession(matching: id)?.hasPendingLoomSubmission == false }
     func clearSubmittedLoomDraft(session id: Int) { if loomEditSession(matching: id)?.finishSubmission() == true { dismissEdition() } }
 
     private let expandedTextRows = Atomic<Set<AnyHashable>>(value: [])
@@ -203,9 +204,10 @@ class PeerInfoArguments<Context: AccountContextProtocol> {
 
     private let editRequest = MetaDisposable()
 
-    func submitEdits<T, E>(_ signal: Signal<T, E>, controller: PeerInfoSession<Context>, progress: Bool = true, failure: (() -> Void)? = nil) {
+    func submitEdits(_ requests: [Signal<Bool, NoError>], controller: PeerInfoSession<Context>, progress: Bool = true) {
         let session = ownedLoomEditSession
         let id = session?.id
+        let restore = controller.mountedLoomEditSession(self).map { controller.loomEditSaveFailureHandler(self, session: $0) }
         if let session {
             session.hasPendingLoomSubmission = true
             controller.releaseLoomEditFocus(for: session)
@@ -215,12 +217,15 @@ class PeerInfoArguments<Context: AccountContextProtocol> {
             if let id { self?.clearSubmittedLoomDraft(session: id) }
             else { self?.dismissEdition() }
         }
-        let observed = session?.observeCancellation(signal, cancelled: done) ?? (signal |> deliverOnMainQueue)
+        let saved = combineLatest(requests) |> map { $0.allSatisfy { $0 } }
+        let observed = session?.observeCancellation(saved, cancelled: done) ?? (saved |> deliverOnMainQueue)
         let request = progress ? peerInfoWork(observed, work: PeerInfoWork.current, window: context.window) : observed
-        editRequest.set(request.start(error: { [weak self] _ in
-            if let id, self?.loomEditSession(matching: id)?.hasPendingLoomSubmission != true { return }
-            failure?()
-        }, completed: done))
+        editRequest.set(request.start(next: { [weak self] isSaved in
+            guard !isSaved else { return done() }
+            guard let self, id.map({ self.loomEditSession(matching: $0)?.hasPendingLoomSubmission == true }) ?? true else { return }
+            if let restore { restore() } else { _ = session?.finishSubmission() }
+            notice("somethingWentWrong", [])
+        }))
     }
 
     func peerInfo(_ peerId: PeerId) {
@@ -1320,15 +1325,14 @@ public final class PeerInfoSession<Context: AccountContextProtocol> {
         return session
     }
 
-    func loomEditSaveFailureHandler(_ arguments: UserInfoArguments<Context>, session: PeerInfoEditSession) -> () -> Void {
+    func loomEditSaveFailureHandler(_ arguments: PeerInfoArguments<Context>, session: PeerInfoEditSession) -> () -> Void {
         let id = session.id
         let focusedField = loomEditItem(session: id) == nil ? nil : surface.list.peerInfoFocusedEditField
         return { [weak self, weak arguments] in
             DispatchQueue.main.async { [weak self, weak arguments] in
                 guard let self, let arguments, let submission = arguments.loomEditSession(matching: id),
                       submission.hasPendingLoomSubmission else { return }
-                guard self.canEditProfile, self.isAnalyticsVisible, self.state == .Normal,
-                      let userState = arguments.state as? UserInfoState, userState.editingState != nil, !userState.savingData else {
+                guard self.canEditProfile, self.isAnalyticsVisible, self.state == .Normal, arguments.isEditing else {
                     _ = submission.finishSubmission()
                     return
                 }
@@ -1344,7 +1348,8 @@ public final class PeerInfoSession<Context: AccountContextProtocol> {
 
     private func restoreLoomEditFocus() {
         guard let target = loomEditFocusToRestore else { return }
-        guard state == .Edit, _userArguments?.loomEditSession == target.session else { loomEditFocusToRestore = nil; return }
+        let arguments: [PeerInfoArguments<Context>] = [_groupArguments, _channelArguments, _userArguments]
+        guard state == .Edit, arguments.contains(where: { $0.loomEditSession == target.session }) else { loomEditFocusToRestore = nil; return }
         let table = surface.list
         guard let window = table.window else { return }
         guard target.origin.matches(window) else { loomEditFocusToRestore = nil; return }

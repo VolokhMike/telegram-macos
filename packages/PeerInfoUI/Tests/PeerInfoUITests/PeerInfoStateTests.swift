@@ -15,7 +15,7 @@ final class PeerInfoStateTests: XCTestCase {
     func testUserStateSnapshotsAndManagedBalances() {
         let peer = PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(24))
         let start = UserInfoState(editingState: .init(editingFirstName: "Before", editingLastName: "Surname", editingNotes: nil),
-                                  savingData: true, updatingPhotoState: nil, suggestingPhotoState: nil,
+                                  updatingPhotoState: nil, suggestingPhotoState: nil,
                                   businessHoursRevealed: false, businessHoursDisplayMyTimezone: true, showsBotInfo: false)
         let arguments = testUserArgs(peerId: peer, state: start)
         var published: [UserInfoState] = []
@@ -34,7 +34,7 @@ final class PeerInfoStateTests: XCTestCase {
         XCTAssertTrue(published.last?.businessHoursRevealed == true && published.last?.businessHoursDisplayMyTimezone == false)
         arguments.showBotInfo()
         arguments.dismissEdition()
-        XCTAssertTrue(published.last?.showsBotInfo == true && published.last?.savingData == false && published.last?.editingState == nil)
+        XCTAssertTrue(published.last?.showsBotInfo == true && published.last?.editingState == nil)
         XCTAssertEqual(published.first?.editingState?.editingLastName, "Surname")
         XCTAssertFalse(published.first?.businessHoursRevealed == true || published.first?.showsBotInfo == true)
 

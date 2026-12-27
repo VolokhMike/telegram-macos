@@ -1305,7 +1305,7 @@ extension PeerInfoLoomPage {
         guard let card = fieldEditCard, let editSession = card.item.editSession else { return }
         if let input = control as? LoomMutableTextInput {
             input.allowsTextMutation = { [weak editSession] in
-                editSession?.acceptsInput(savingData: false) == true
+                editSession?.hasPendingLoomSubmission == false
             }
         } else if element.style.id == card.ns + PeerInfoEditFieldId.note.rawValue, let input = control as? LoomRichInputControl {
             let editing = card.item.editing

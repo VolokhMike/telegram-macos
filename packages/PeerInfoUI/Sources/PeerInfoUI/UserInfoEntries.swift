@@ -38,7 +38,6 @@ func userInfoEditingFirstName(_ user: TelegramUser, bot: Bool) -> String {
 
 struct UserInfoState: PeerInfoState {
     var editingState: UserInfoEditingState?
-    var savingData = false
     var updatingPhotoState: PeerInfoUpdatingPhotoState?
     var suggestingPhotoState: PeerInfoUpdatingPhotoState?
     var businessHoursRevealed = false
@@ -51,7 +50,6 @@ struct UserInfoState: PeerInfoState {
 
 enum UserInfoArgumentsSetPhotoType: Int, Equatable { case suggest, set }
 
-private enum UpdateError { case generic }
 
 class UserInfoArguments<Context: AccountContextProtocol> : PeerInfoArguments<Context> {
 
@@ -402,7 +400,6 @@ class UserInfoArguments<Context: AccountContextProtocol> : PeerInfoArguments<Con
         let lastName = bot ? cached?.about : contact?.lastName
         if editable {
             updateState {
-                $0.savingData = false
                 $0.editingState = .init(editingFirstName: userInfoEditingFirstName(current, bot: bot), editingLastName: lastName, editingNotes: cached?.note)
             }
             return true
@@ -416,37 +413,26 @@ class UserInfoArguments<Context: AccountContextProtocol> : PeerInfoArguments<Con
         ])
         guard changes["invalid"] == .bool(false) else { return false }
         guard changes["changed"] == .bool(true) else { dismissEdition(); return true }
-        let session = ownedLoomEditSession
-        let restore = controller.mountedLoomEditSession(self).map { controller.loomEditSaveFailureHandler(self, session: $0) }
         let first = changes["first"]?.asString
         let last = changes["last"]?.asString
         let engine = context.engine
-        var requests: [Signal<Never, UpdateError>] = []
-        if bot {
-            if let first { requests.append(engine.peers.updateBotName(peerId: peerId, name: first) |> mapError { _ in .generic } |> ignoreValues) }
-            if let last { requests.append(engine.peers.updateBotAbout(peerId: peerId, about: last) |> mapError { _ in .generic } |> ignoreValues) }
-        } else {
-            requests = contactRequests(first, last, changes["note"] == .bool(true) ? draft.editingNotes : nil)
-        }
-        updateState { $0.savingData = true }
-        submitEdits(combineLatest(requests), controller: controller, progress: !bot) { [weak self] in
-            self?.updateState { $0.savingData = false }
-            if let restore { restore() } else { _ = session?.finishSubmission() }
-        }
+        let requests = bot ? [
+            first.map { peerInfoSaved(engine.peers.updateBotName(peerId: peerId, name: $0)) },
+            last.map { peerInfoSaved(engine.peers.updateBotAbout(peerId: peerId, about: $0)) }
+        ].compactMap { $0 } : contactRequests(first, last, changes["note"] == .bool(true) ? draft.editingNotes : nil)
+        submitEdits(requests, controller: controller, progress: !bot)
         return true
     }
 
-    private func contactRequests(_ first: String?, _ last: String?, _ note: CachedUserData.Note?) -> [Signal<Never, UpdateError>] {
-        let engine = context.engine
-        var requests: [Signal<Never, UpdateError>] = []
-        if let note {
-            requests.append(engine.contacts.updateContactNote(peerId: peerId, text: note.text, entities: note.entities) |> mapError { _ in .generic })
-        }
-        if let first, let last {
-            requests.append(engine.contacts.updateContactName(peerId: peerId, firstName: first, lastName: last) |> mapError { _ in .generic } |> ignoreValues)
-        }
+    private func contactRequests(_ first: String?, _ last: String?, _ note: CachedUserData.Note?) -> [Signal<Bool, NoError>] {
+        let contacts = context.engine.contacts
+        var requests: [Signal<Bool, NoError>] = []
+        if let note { requests.append(peerInfoSaved(contacts.updateContactNote(peerId: peerId, text: note.text, entities: note.entities))) }
+        if let first, let last { requests.append(peerInfoSaved(contacts.updateContactName(peerId: peerId, firstName: first, lastName: last))) }
         return requests
     }
+
+    override var isEditing: Bool { (state as? UserInfoState)?.editingState != nil }
 
     func editContact() {
         guard let controller = getController?() else { return }
@@ -472,7 +458,7 @@ class UserInfoArguments<Context: AccountContextProtocol> : PeerInfoArguments<Con
         libraries.bindAction("app.contactSave") { [weak self] (first: String?, last: String?, text: String?, entities: Value, call: LoomCall) in
             guard let self else { return }
             let note = text.map { CachedUserData.Note(text: $0, entities: ChatTextRecords.messageEntities($0, entities)) }
-            _ = (combineLatest(self.contactRequests(first, last, note)) |> deliverOnMainQueue).startStandalone(error: { _ in call.send("failed", []) }, completed: { call.send("saved", []) })
+            _ = (combineLatest(self.contactRequests(first, last, note)) |> deliverOnMainQueue).startStandalone(next: { call.send($0.allSatisfy { $0 } ? "saved" : "failed", []) })
         }
         return libraries
     }
@@ -673,10 +659,7 @@ class UserInfoArguments<Context: AccountContextProtocol> : PeerInfoArguments<Con
     }
     
     override func dismissEdition() {
-        updateState {
-            $0.savingData = false
-            $0.editingState = nil
-        }
+        updateState { $0.editingState = nil }
     }
 
     func updateState(refreshRows: Bool = true, _ update: (inout UserInfoState) -> Void) { mutateInfoState(refreshRows: refreshRows, update) }

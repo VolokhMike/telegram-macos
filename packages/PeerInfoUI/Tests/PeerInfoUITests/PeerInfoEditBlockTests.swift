@@ -250,12 +250,14 @@ final class PeerInfoEditBlockTests: XCTestCase {
     }
 
     func testPendingSessionsRejectInput() {
-        let session = PeerInfoEditSession(id: 1)
-        XCTAssertTrue(session.acceptsInput(savingData: false))
-        XCTAssertFalse(session.acceptsInput(savingData: true))
-        session.hasPendingLoomSubmission = true
-        XCTAssertFalse(session.acceptsInput(savingData: false))
-        XCTAssertTrue(session.finishSubmission() && session.acceptsInput(savingData: false))
+        let arguments = testGroupArgs(peerId: PeerId(1))
+        XCTAssertFalse(arguments.acceptsLoomEditInput(session: 1))
+        arguments.beginLoomEditSession()
+        XCTAssertTrue(arguments.acceptsLoomEditInput(session: 1))
+        XCTAssertFalse(arguments.acceptsLoomEditInput(session: 2))
+        arguments.ownedLoomEditSession?.hasPendingLoomSubmission = true
+        XCTAssertFalse(arguments.acceptsLoomEditInput(session: 1))
+        XCTAssertTrue(arguments.ownedLoomEditSession?.finishSubmission() == true && arguments.acceptsLoomEditInput(session: 1))
     }
 
     func testRecoveryKeepsAnInterveningNonTextResponder() {

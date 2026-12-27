@@ -8,6 +8,10 @@ func peerInfoWork<T, E>(_ signal: Signal<T, E>, work: PeerInfoWork?, window: Pla
     work?.track(signal) ?? pendingToast(signal, for: window)
 }
 
+func peerInfoSaved<T, E>(_ request: Signal<T, E>) -> Signal<Bool, NoError> {
+    request |> mapToSignal { _ in Signal<Bool, E>.complete() } |> then(.single(true)) |> `catch` { _ in .single(false) }
+}
+
 public func peerInfoActionWait<T, E>(link: Bool = false) -> ((Signal<T, E>) -> Signal<T, E>)? {
     guard let work = PeerInfoWork.current else { return nil }
     return { work.track($0, link: link) }
